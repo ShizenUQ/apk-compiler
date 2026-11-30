@@ -21,27 +21,38 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Configure Android SDK Licenses & Permissions
+      - name: Configure Android SDK Licenses
         run: |
           if [ -z "$ANDROID_HOME" ]; then
             export ANDROID_HOME="/usr/local/lib/android/sdk"
             echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
           fi
-          sudo mkdir -p "$ANDROID_HOME/licenses"
+          sudo mkdir -p "$ANDROID_HOME/licenses" "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
           printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee\n8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\n" | sudo tee "$ANDROID_HOME/licenses/android-sdk-license" > /dev/null
           printf "\n84831b9409646a918e30573bab4c9c91346d8abd\n" | sudo tee "$ANDROID_HOME/licenses/android-sdk-preview-license" > /dev/null
-          sudo chmod -R a+rwX "$ANDROID_HOME" || true
+          sudo chmod a+rwx "$ANDROID_HOME" "$ANDROID_HOME/licenses" "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools" || true
+          sudo chmod a+rw "$ANDROID_HOME/licenses/"* || true
 
       - name: Set up Gradle 8.10.2
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
 
-      - name: Build Debug APK
+      - name: Extract Zip if Needed & Build Debug APK
         run: |
-          SETTINGS_FILE=$(find . -maxdepth 3 -name 'settings.gradle.kts' | head -n 1)
+          SETTINGS_FILE=$(find . -name 'settings.gradle.kts' | head -n 1)
           if [ -z "$SETTINGS_FILE" ]; then
-            echo "Error: settings.gradle.kts not found in repository"
+            ZIP_FILE=$(find . -maxdepth 3 -name '*.zip' | head -n 1)
+            if [ -n "$ZIP_FILE" ]; then
+              echo "Extracting $ZIP_FILE..."
+              mkdir -p _extracted_project
+              unzip -oq "$ZIP_FILE" -d _extracted_project
+              SETTINGS_FILE=$(find _extracted_project -name 'settings.gradle.kts' | head -n 1)
+            fi
+          fi
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "Error: Neither settings.gradle.kts nor ApexKeyMapper.zip was found in the repository."
+            ls -la
             exit 1
           fi
           PROJECT_DIR=$(dirname "$SETTINGS_FILE")
