@@ -1,67 +1,46 @@
 name: Build ApexKeyMapper APK
 
 on:
+  workflow_dispatch:
   push:
     branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
-  workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - name: Unpack ApexKeyMapper.zip
+        run: |
+          if [ -f "ApexKeyMapper.zip" ]; then
+            unzip -oq ApexKeyMapper.zip -d src
+          elif [ ! -f "settings.gradle.kts" ]; then
+            echo "Error: ApexKeyMapper.zip not found in repository root."
+            ls -la
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Configure Android SDK Licenses
-        run: |
-          if [ -z "$ANDROID_HOME" ]; then
-            export ANDROID_HOME="/usr/local/lib/android/sdk"
-            echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
-          fi
-          sudo mkdir -p "$ANDROID_HOME/licenses" "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
-          printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee\n8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\n" | sudo tee "$ANDROID_HOME/licenses/android-sdk-license" > /dev/null
-          printf "\n84831b9409646a918e30573bab4c9c91346d8abd\n" | sudo tee "$ANDROID_HOME/licenses/android-sdk-preview-license" > /dev/null
-          sudo chmod a+rwx "$ANDROID_HOME" "$ANDROID_HOME/licenses" "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools" || true
-          sudo chmod a+rw "$ANDROID_HOME/licenses/"* || true
-
-      - name: Set up Gradle 8.10.2
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
 
-      - name: Extract Zip if Needed & Build Debug APK
+      - name: Build debug APK
         run: |
-          SETTINGS_FILE=$(find . -name 'settings.gradle.kts' | head -n 1)
-          if [ -z "$SETTINGS_FILE" ]; then
-            ZIP_FILE=$(find . -maxdepth 3 -name '*.zip' | head -n 1)
-            if [ -n "$ZIP_FILE" ]; then
-              echo "Extracting $ZIP_FILE..."
-              mkdir -p _extracted_project
-              unzip -oq "$ZIP_FILE" -d _extracted_project
-              SETTINGS_FILE=$(find _extracted_project -name 'settings.gradle.kts' | head -n 1)
-            fi
+          if [ -f "src/settings.gradle.kts" ]; then
+            cd src
+          elif [ -f "src/ApexKeyMapper/settings.gradle.kts" ]; then
+            cd src/ApexKeyMapper
           fi
-          if [ -z "$SETTINGS_FILE" ]; then
-            echo "Error: Neither settings.gradle.kts nor ApexKeyMapper.zip was found in the repository."
-            ls -la
-            exit 1
-          fi
-          PROJECT_DIR=$(dirname "$SETTINGS_FILE")
-          echo "Building Android project in: $PROJECT_DIR"
-          cd "$PROJECT_DIR"
           gradle assembleDebug --no-daemon --stacktrace
 
-      - name: Upload Debug APK
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: ApexKeyMapper-debug-apk
-          path: "**/app/build/outputs/apk/debug/app-debug.apk"
+          name: ApexKeyMapper-APK
+          path: "**/app/build/outputs/apk/debug/*.apk"
