@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unpack project
-        run: unzip -o bulwark-v7.0-cyber.zip -d project
+        run: unzip -o bulwark-v6.2.zip -d project
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
