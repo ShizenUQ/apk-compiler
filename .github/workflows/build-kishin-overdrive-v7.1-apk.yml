@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unpack project
-        run: unzip -o kishin-overdrive-v7.1.zip -d project
+        run: unzip -o kishin-overdrive-v7.2.zip -d project
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
