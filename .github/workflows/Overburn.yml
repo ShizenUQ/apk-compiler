@@ -12,12 +12,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Unpack overburn-v1.0.zip
+      - name: Unpack overburn-v1.1.zip
         run: |
-          if [ -f "overburn-v1.0.zip" ]; then
-            unzip -oq overburn-v1.0.zip -d src
+          if [ -f "overburn-v1.1.zip" ]; then
+            unzip -oq overburn-v1.1.zip -d src
           else
-            echo "Error: overburn-v1.0.zip not found in repository root."
+            echo "Error: overburn-v1.1.zip not found in repository root."
             ls -la
             exit 1
           fi
