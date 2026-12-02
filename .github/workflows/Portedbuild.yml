@@ -70,7 +70,7 @@ jobs:
             chmod +x ./gradlew
             ./gradlew assembleDebug --no-daemon --stacktrace
           else
-            echo "gradle-wrapper.jar missing or gradlew absent — building with system Gradle ${{ env.GRADLE_VERSION }}..."
+            echo "gradle-wrapper.jar missing — building with Gradle ${{ env.GRADLE_VERSION }}..."
             gradle assembleDebug --no-daemon --stacktrace
           fi
 
