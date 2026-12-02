@@ -7,7 +7,7 @@ on:
 
 env:
   # Change this ONLY if you rename your zip file
-  ZIP_FILE: CapriAndroid.zip
+  ZIP_FILE: CapriAndroid-updated.zip
   GRADLE_VERSION: 8.10.2
 
 jobs:
