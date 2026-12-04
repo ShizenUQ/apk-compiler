@@ -1,88 +1,42 @@
-name: Unzip & Build CorePulseStudio APK
+name: Build CorePulse Studio APK
 
 on:
   push:
-    branches: [ main, master ]
+    paths: [ 'CorePulseStudio/**', '.github/workflows/corepulse.yml' ]
   workflow_dispatch:
 
-env:
-  # Change this ONLY if you rename your zip file
-  ZIP_FILE: CorePulseStudio.zip
-  GRADLE_VERSION: 8.10.2
+permissions:
+  contents: read
 
 jobs:
-  build-apk:
+  build:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: CorePulseStudio
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Unzip project archive
-        run: |
-          if [ -f "${{ env.ZIP_FILE }}" ]; then
-            echo "Found ${{ env.ZIP_FILE }}, extracting..."
-            mkdir -p extracted_project
-            unzip -q -o "${{ env.ZIP_FILE }}" -d extracted_project
-
-            # Auto-detect project root (handles nested folder inside zip)
-            GRADLE_FILE=$(find extracted_project -maxdepth 3 -name "settings.gradle*" | head -n 1)
-            if [ -z "$GRADLE_FILE" ]; then
-              echo "ERROR: Could not find settings.gradle or settings.gradle.kts inside ${{ env.ZIP_FILE }}"
-              exit 1
-            fi
-            PROJECT_DIR=$(dirname "$GRADLE_FILE")
-            echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
-            echo "Detected Android project root at: $PROJECT_DIR"
-          else
-            echo "Zip file ${{ env.ZIP_FILE }} not found; checking repo root directly..."
-            echo "PROJECT_DIR=." >> $GITHUB_ENV
-          fi
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: '17'
 
-      # The ubuntu-latest runner already ships the Android SDK (ANDROID_HOME);
-      # android-actions/setup-android is not needed and was failing in sdkmanager.
-      - name: Accept Android SDK licenses
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-
-      - name: Setup Gradle (fallback if wrapper jar is missing)
-        uses: gradle/actions/setup-gradle@v4
+      - uses: android-actions/setup-android@v3
         with:
-          gradle-version: ${{ env.GRADLE_VERSION }}
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
 
-      - name: Build Debug APK
-        working-directory: ${{ env.PROJECT_DIR }}
-        shell: bash
-        run: |
-          set -o pipefail
-          if [ -f "./gradlew" ] && [ -f "gradle/wrapper/gradle-wrapper.jar" ]; then
-            chmod +x ./gradlew
-            ./gradlew assembleDebug --no-daemon --console=plain 2>&1 | tee build.log
-          else
-            gradle assembleDebug --no-daemon --console=plain 2>&1 | tee build.log
-          fi
-
-      - name: Show only the errors
-        if: failure()
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: |
-          echo "=========== COMPILE / BUILD ERRORS ==========="
-          grep -nE "^e: |error:|What went wrong|Execution failed|Could not " -A4 build.log | head -80 || true
-
-      - name: Collect APK
-        run: |
-          mkdir -p final_apk
-          find "${{ env.PROJECT_DIR }}" -name "*.apk" -exec cp {} final_apk/ \;
-          ls -lh final_apk/
-
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
-          name: CorePulseStudio-APK
-          path: final_apk/*.apk
+          gradle-version: '8.14.3'
+          build-root-directory: CorePulseStudio
+
+      - name: Build debug APK
+        run: gradle assembleDebug --stacktrace --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CorePulseStudio-debug-apk
+          path: CorePulseStudio/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
