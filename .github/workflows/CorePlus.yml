@@ -57,14 +57,22 @@ jobs:
 
       - name: Build Debug APK
         working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
         run: |
+          set -o pipefail
           if [ -f "./gradlew" ] && [ -f "gradle/wrapper/gradle-wrapper.jar" ]; then
             chmod +x ./gradlew
-            ./gradlew assembleDebug --no-daemon --stacktrace
+            ./gradlew assembleDebug --no-daemon --console=plain 2>&1 | tee build.log
           else
-            echo "gradle-wrapper.jar missing or gradlew absent — building with system Gradle ${{ env.GRADLE_VERSION }}..."
-            gradle assembleDebug --no-daemon --stacktrace
+            gradle assembleDebug --no-daemon --console=plain 2>&1 | tee build.log
           fi
+
+      - name: Show only the errors
+        if: failure()
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          echo "=========== COMPILE / BUILD ERRORS ==========="
+          grep -nE "^e: |error:|What went wrong|Execution failed|Could not " -A4 build.log | head -80 || true
 
       - name: Collect APK
         run: |
