@@ -15,13 +15,27 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Find project folder
+      - name: Prepare project (unzip if needed)
         id: detect
         run: |
-          f=$(grep -rl 'rootProject.name = "CorePulseStudio"' --include=settings.gradle.kts . | head -1)
+          find_proj() { grep -rl 'rootProject.name = "CorePulseStudio"' --include=settings.gradle.kts "$1" 2>/dev/null | head -1; }
+
+          f=$(find_proj .)
           if [ -z "$f" ]; then
-            echo "Could not find settings.gradle.kts for CorePulseStudio. Repo contents:"
-            ls -la
+            z=$(ls -1 *orePulse*fixed*.zip 2>/dev/null | head -1)
+            [ -z "$z" ] && z=$(ls -1 *orePulse*.zip 2>/dev/null | head -1)
+            if [ -z "$z" ]; then
+              echo "No CorePulse zip found in repo root. Files here:"
+              ls -la | grep -i zip
+              exit 1
+            fi
+            echo "Unzipping: $z"
+            mkdir -p _corepulse
+            unzip -q -o "$z" -d _corepulse
+            f=$(find_proj _corepulse)
+          fi
+          if [ -z "$f" ]; then
+            echo "Zip does not contain settings.gradle.kts for CorePulseStudio"
             exit 1
           fi
           d=$(dirname "$f")
